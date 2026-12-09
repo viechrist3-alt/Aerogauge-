@@ -58,6 +58,29 @@ Le backend ne doit être référencé dans le CMake RT64 qu'après :
 - tests d'erreurs GL après chaque groupe d'opérations;
 - vérification que les capacités annoncées sont un sous-ensemble exact des capacités réellement exposées.
 
+
+## Intégration RT64 vérifiée (révisions épinglées)
+
+L'inspection des sources amont confirme les points suivants :
+
+- `RT64::Application::setup` ne déclare et ne sélectionne que D3D12, Metal et Vulkan. Il n'existe pas encore de branche OpenGL ES ni de factory `CreateGLESInterface`.
+- Le choix du backend passe par `UserConfiguration::GraphicsAPI`; ajouter seulement une classe Plume ne suffit donc pas. Il faudra ajouter proprement l'option GLES, sa sérialisation et sa validation de disponibilité.
+- Le CMake Plume ajoute actuellement `plume_vulkan.cpp` comme source de base, puis Metal ou D3D12 selon la plateforme. Le backend GLES devra être ajouté explicitement pour Android, sans retirer Vulkan des autres cibles.
+- Les shaders RT64 sont compilés depuis HLSL en SPIR-V. Le compilateur RT64 traite actuellement DXIL et SPIR-V, pas ESSL. Un backend GLES ne peut donc pas transmettre directement les blobs SPIR-V à `glShaderSource`.
+- Il faut une étape de traduction SPIR-V vers GLSL ES (par exemple SPIRV-Cross avec options ESSL), ou une chaîne de compilation HLSL vers ESSL validée. Les bindings, push constants, layouts, images de stockage et compute doivent être testés avant de déclarer les shaders compatibles.
+- Le chemin de création de fenêtre RT64 contient encore des branches Android marquées « unimplemented » lorsque l'application doit créer elle-même une fenêtre. Le port doit réutiliser le `ANativeWindow` fourni par le frontend Android et gérer le cycle de vie de la surface EGL.
+
+## Ordre d'intégration corrigé
+
+1. Ajouter un choix GLES Android dans RT64 et une factory, tout en conservant Vulkan comme backend de secours sur les appareils compatibles.
+2. Créer et détruire le contexte EGL à partir du `ANativeWindow` fourni; gérer perte/recréation de surface.
+3. Ajouter la traduction SPIR-V vers ESSL et les tests de shaders vertex/fragment/compute.
+4. Implémenter les ressources Plume et le RHI graphique, puis le compute.
+5. Brancher le backend dans le workflow Android et compiler le véritable `libmain.so` / APK AeroGauge.
+6. Tester sur le Hot 60i avec les capacités réellement détectées.
+
+Ces constats proviennent des sources épinglées RT64 `f0728a2520d5aa735886240de3fee75cc805f6d6` et Plume `51b1ad443b9f202c5cfc930ae25345d3f2ba7716`. Ils décrivent le travail restant; ils ne prétendent pas que le backend existe déjà.
+
 ## Limite actuelle
 
 Le dépôt contient un probe Java GLES 3.2 et des documents d'audit. Aucun backend Plume GLES C++ n'a encore été écrit ou compilé. Ce fichier est un plan de classes, pas une preuve de support graphique.
