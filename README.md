@@ -4,7 +4,7 @@ Ce dépôt prépare une compilation Android ARM64 du projet open source [AeroGau
 
 ## État
 
-- Cible actuelle : Android ARM64. La branche `mali-gles-backend` étudie une voie OpenGL ES 3.2 pour le Mali-G52; aucun backend GLES n'est encore implémenté.
+- Cible actuelle : Android ARM64. La branche `mali-gles-probe-integrated` étudie une voie OpenGL ES 3.2 pour le Mali-G52; aucun backend GLES n'est encore implémenté.
 - APK prévu : debug, non signé pour publication.
 - ROM : téléchargée temporairement depuis Dropbox; jamais stockée dans ce dépôt et jamais ajoutée à l'APK.
 - Compilation : GitHub Actions, déclenchée manuellement. La branche de développement épingle le commit upstream `2072f94169544d02ffc2e2e1b249fbdfe302d63e` pendant le travail GLES.
@@ -37,4 +37,4 @@ Les contrôles tactiles, les options graphiques et le multijoueur local en écra
 
 ## GLES 3.2 device probe (not the game)
 
-The branch also contains a standalone Android test app under `gles-probe/`. Its workflow builds an APK that checks the phone's reported GLES version, compiles and links GLSL ES 3.20 graphics and compute shaders, dispatches a compute workload, creates an offscreen RGBA8 + depth24 framebuffer, and draws a triangle. This validates only Android GLES driver features and basic shader/render-target/compute paths; it is **not** AeroGauge, does not use RT64, and does not prove that a future RT64 GLES backend will work. The APK is published by the **Build Android GLES 3.2 Probe** workflow as the `aerogauge-gles32-probe` artifact. The physical Hot 60i probe passed all three checks (graphics GLSL, offscreen color+depth framebuffer, compute shader dispatch). See `docs/MALI_GLES_HOT60I_DEVICE_RESULT.md`. This confirms the GLES driver smoke test only; RT64/Plume compatibility is still unproven.
+The branch also contains a standalone Android test app under `gles-probe/`. The JNI capability scan now reports actual device limits for textures, UBO/SSBO, compute dispatch, image units, timer-query/debug/ASTC extensions and GL errors. Its workflow builds an APK that checks the phone's reported GLES version, compiles and links GLSL ES 3.20 graphics and compute shaders, dispatches a compute workload, creates an offscreen RGBA8 + depth24 framebuffer, and draws a triangle. This validates only Android GLES driver features and basic shader/render-target/compute paths; it is **not** AeroGauge, does not use RT64, and does not prove that a future RT64 GLES backend will work. The APK is published by the **Build Android GLES 3.2 Probe** workflow as the `aerogauge-gles32-probe` artifact. The physical Hot 60i probe passed all three checks (graphics GLSL, offscreen color+depth framebuffer, compute shader dispatch). See `docs/MALI_GLES_HOT60I_DEVICE_RESULT.md`. This confirms the GLES driver smoke test only; RT64/Plume compatibility is still unproven.
