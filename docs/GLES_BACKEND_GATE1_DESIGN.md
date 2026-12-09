@@ -160,3 +160,21 @@ Le workflow Android `48336184113` a validé le checkout du commit source épingl
 Pour éviter que l'absence de ROM bloque toutes les validations, un workflow indépendant `.github/workflows/host-tests.yml` a été ajouté. Il récupère le commit upstream épinglé sans sous-modules et exécute les tests CMake `AERO_HOST_TESTS_ONLY`, qui ne nécessitent ni ROM, ni sous-modules, ni secret Dropbox. Ce workflow ne valide pas RT64 ni le backend GLES; il fournit une vérification de non-régression du code hôte indépendant.
 
 Résultat confirmé : workflow `48339587540` réussi. Les 12 tests hôtes sont passés (100 %, 0 échec). Cela valide uniquement la suite de tests sans ROM; ce n'est pas un test RT64/GLES.
+
+## Audit concret de l'interface Plume — 2026-12-09
+
+Inspection du sous-module exact `renderbag/plume@51b1ad443b9f202c5cfc930ae25345d3f2ba7716`, notamment `plume_render_interface.h` et `plume_render_interface_types.h`.
+
+Le contrat Plume dépasse largement le rendu d'un triangle. Il expose la création de buffers, textures, vues, samplers, framebuffers, pipelines graphiques et compute; les layouts, descriptor sets et push constants; les barrières, dispatchs, copies et résolutions; les swapchains, acquisitions, présentations, sémaphores/fences; les pools, queries et capacités; ainsi que le ray tracing, les structures d'accélération et les shader binding tables.
+
+Le CMake Plume actuel compile `plume_vulkan.cpp` et ne contient aucun `plume_gles.cpp` à cette révision. Ajouter uniquement un enum GraphicsAPI dans RT64 ne produirait donc pas un backend fonctionnel et risquerait de casser la compilation.
+
+Découpage de réalisation :
+1. Inventorier les appels Plume réellement utilisés par RT64 sur le chemin AeroGauge.
+2. Implémenter un backend GLES distinct avec ressources, commandes et swapchain.
+3. Traduire les descriptor sets vers bindings GLES, et les push constants vers une stratégie UBO vérifiée.
+4. Intégrer SPIRV-Cross et valider les shaders raster et compute réels.
+5. Désactiver proprement ray tracing/AS/SBT et signaler les capacités indisponibles.
+6. Brancher la sélection RT64 et la fenêtre SDL/EGL dans le même patch compilable.
+
+Aucun stub ne sera présenté comme un backend opérationnel. Le prochain changement de code doit compiler dans le vrai checkout upstream et passer CI.
