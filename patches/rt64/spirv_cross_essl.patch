@@ -1,0 +1,94 @@
+diff --git a/src/tools/spirv_cross_msl/CMakeLists.txt b/src/tools/spirv_cross_msl/CMakeLists.txt
+index 0000000..0000000 100644
+--- a/src/tools/spirv_cross_msl/CMakeLists.txt
++++ b/src/tools/spirv_cross_msl/CMakeLists.txt
+@@ -9,7 +9,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+ 
+ add_executable(spirv_cross_msl "spirv_cross_msl.cpp")
++add_executable(spirv_cross_essl "spirv_cross_essl.cpp")
+ 
+ target_include_directories(spirv_cross_msl PRIVATE "../../contrib/spirv-cross")
++target_include_directories(spirv_cross_essl PRIVATE "../../contrib/spirv-cross")
+ add_subdirectory(../../contrib/spirv-cross ${CMAKE_BINARY_DIR}/spirv-cross)
+ target_link_libraries(spirv_cross_msl spirv-cross-core spirv-cross-msl)
++target_link_libraries(spirv_cross_essl spirv-cross-core spirv-cross-glsl)
+ 
+ if (APPLE)
+     set_target_properties(spirv_cross_msl PROPERTIES
+diff --git a/src/tools/spirv_cross_msl/spirv_cross_essl.cpp b/src/tools/spirv_cross_msl/spirv_cross_essl.cpp
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/tools/spirv_cross_msl/spirv_cross_essl.cpp
+@@ -0,0 +1,78 @@
++#include "spirv_glsl.hpp"
++#include "spirv_parser.hpp"
++
++#include <cstdint>
++#include <cstdio>
++#include <iostream>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++
++static std::vector<uint32_t> read_spirv(const char* path) {
++    FILE* file = std::fopen(path, "rb");
++    if (file == nullptr) {
++        throw std::runtime_error(std::string("Cannot open SPIR-V input: ") + path);
++    }
++    if (std::fseek(file, 0, SEEK_END) != 0) {
++        std::fclose(file);
++        throw std::runtime_error("Cannot seek SPIR-V input");
++    }
++    const long byte_count = std::ftell(file);
++    if (byte_count <= 0 || (byte_count % static_cast<long>(sizeof(uint32_t))) != 0) {
++        std::fclose(file);
++        throw std::runtime_error("Invalid SPIR-V byte length");
++    }
++    std::rewind(file);
++    std::vector<uint32_t> words(static_cast<size_t>(byte_count) / sizeof(uint32_t));
++    const size_t read_count = std::fread(words.data(), sizeof(uint32_t), words.size(), file);
++    std::fclose(file);
++    if (read_count != words.size()) {
++        throw std::runtime_error("Incomplete SPIR-V read");
++    }
++    return words;
++}
++
++static void write_text(const char* path, const std::string& source) {
++    FILE* file = std::fopen(path, "wb");
++    if (file == nullptr) {
++        throw std::runtime_error(std::string("Cannot open ESSL output: ") + path);
++    }
++    const size_t written = std::fwrite(source.data(), 1, source.size(), file);
++    const int close_result = std::fclose(file);
++    if (written != source.size() || close_result != 0) {
++        throw std::runtime_error("Failed to write complete ESSL output");
++    }
++}
++
++int main(int argc, char* argv[]) {
++    if (argc != 3) {
++        std::cerr << "Usage: spirv_cross_essl <input.spv> <output.essl>\n";
++        return 2;
++    }
++
++    try {
++        spirv_cross::Parser parser(read_spirv(argv[1]));
++        parser.parse();
++        spirv_cross::CompilerGLSL compiler(std::move(parser.get_parsed_ir()));
++
++        spirv_cross::CompilerGLSL::Options options;
++        options.version = 320;
++        options.es = true;
++        options.vulkan_semantics = false;
++        compiler.set_common_options(options);
++
++        write_text(argv[2], compiler.compile());
++        return 0;
++    } catch (const std::exception& error) {
++        std::cerr << "SPIR-V to ESSL conversion failed: " << error.what() << '\n';
++        return 1;
++    }
++}
