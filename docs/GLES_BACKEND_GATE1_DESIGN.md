@@ -65,6 +65,27 @@ OpenGL ES est un contexte d'exécution séquencé, pas un clone des queues expli
 
 Le swapchain doit gérer EGL et Android : perte/recréation de surface, pause/reprise, dimensions qui changent, destruction de contexte. Les textures de rendu internes doivent être copiées/blittées vers le framebuffer de présentation avant `eglSwapBuffers`.
 
+
+## Intégration réelle dans RT64 et le port Android
+
+L'inspection du code amont a révélé des points d'intégration supplémentaires qui doivent être traités avant le premier lancement GLES :
+
+1. `src/hle/rt64_application.cpp` ne sélectionne actuellement que D3D12, Metal et Vulkan. Ajouter une classe Plume GLES ne suffit pas : RT64 doit exposer un choix GraphicsAPI GLES et créer l'interface correspondante.
+2. `src/rt64_renderer.cpp` traduit la configuration du port vers les choix GraphicsAPI RT64. Il faut ajouter le choix GLES et empêcher le mode Automatic de retomber silencieusement sur Vulkan lorsque GLES est explicitement sélectionné.
+3. `cmake/Android.cmake` force aujourd'hui `PLUME_SDL_VULKAN_ENABLED ON` et construit `aero_vulkan`. Le profil GLES doit activer SDL OpenGL, créer un contexte EGL/OpenGL et ne pas lier le loader Vulkan ni la bibliothèque de contournement Vulkan.
+4. `src/main.cpp` crée actuellement la fenêtre SDL avec `SDL_WINDOW_VULKAN`. Le chemin GLES devra demander `SDL_WINDOW_OPENGL`, créer le contexte sur le thread graphique et le détruire proprement avant la fenêtre.
+5. La pipeline shader RT64 choisit actuellement les formats shader via l'interface Plume. Le nouveau backend devra annoncer une stratégie shader compatible avec la compilation SPIR-V actuelle et convertir vers ESSL avant compilation GL. Il faudra vérifier les chemins raster ET compute, pas uniquement un shader de démonstration.
+
+Ces points montrent que le travail traverse trois couches (port Android, sélection d'API RT64, backend Plume). Il faut garder une option de build indépendante et tester chaque couche avant de tenter un APK complet.
+
+## Contrôle de sélection d'API
+
+- [ ] L'option de build GLES ne configure plus Vulkan par erreur.
+- [ ] La fenêtre Android utilise un contexte OpenGL/EGL, pas une surface Vulkan.
+- [ ] RT64 expose et sélectionne explicitement GLES.
+- [ ] Une erreur de création GLES retourne un diagnostic explicite; pas de fallback automatique silencieux vers Vulkan.
+- [ ] Le backend Vulkan existant continue à compiler et reste inchangé quand GLES n'est pas sélectionné.
+
 ## Étapes d'implémentation et critères d'acceptation
 
 - **G1.1 — Sélection backend** : option CMake explicite `AERO_RENDERER=VULKAN|GLES`; le défaut reste Vulkan; la configuration GLES ne doit pas inclure le loader Vulkan.
@@ -88,6 +109,7 @@ Le swapchain doit gérer EGL et Android : perte/recréation de surface, pause/re
 - [x] Probe exécuté sur Infinix Hot 60i : graphics, framebuffer et compute PASS.
 - [x] Contrat RHI Plume et options Android actuelles inspectés.
 - [x] Architecture et critères d'acceptation Gate 1 documentés.
+- [x] Points d'intégration RT64, SDL Android et CMake identifiés dans le code amont.
 - [ ] Backend Plume GLES implémenté.
 - [ ] Conversion SPIR-V RT64 vers ESSL 3.20 intégrée.
 - [ ] Scène AeroGauge rendue sur le Hot 60i.
