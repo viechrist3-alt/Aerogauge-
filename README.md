@@ -33,3 +33,7 @@ Ouvre **Actions → Build Android APK → Run workflow**. En cas de succès, ré
 Le projet amont utilise actuellement RT64 avec un chemin de rendu Vulkan sur Android. Le pilote Mali du Hot 60i n'a pas été validé avec les fonctionnalités Vulkan requises. Une compilation réussie ne garantit donc ni le lancement ni de bonnes performances sur ce téléphone. Turnip est destiné aux GPU Qualcomm Adreno, pas à Mali. La piste GLES exige un véritable backend; changer un drapeau CMake ne suffit pas.
 
 Les contrôles tactiles, les options graphiques et le multijoueur local en écran partagé proviennent du projet amont. Le multijoueur en ligne n'est pas pris en charge.
+
+## GLES 3.2 device probe (not the game)
+
+The branch also contains a standalone Android test app under `gles-probe/`. Its workflow builds an APK that checks the phone's reported GLES version, compiles and links a GLSL ES 3.20 shader, and draws a triangle. This validates only the Android GLES driver and basic shader/presentation path; it is **not** AeroGauge, does not use RT64, and does not prove that a future RT64 GLES backend will work. The APK is published by the **Build Android GLES 3.2 Probe** workflow as the `aerogauge-gles32-probe` artifact. Physical-device results are still required.
