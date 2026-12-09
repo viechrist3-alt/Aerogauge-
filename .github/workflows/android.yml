@@ -40,7 +40,7 @@ jobs:
           curl --silent --show-error --fail --retry 3 \
             -X POST \
             -H "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
-            -H 'Dropbox-API-Arg: {"path":"/AeroGauge (USA).z64"}' \
+            -H 'Dropbox-API-Arg: {"path":"/AeroGauge (USA).n64"}' \
             https://content.dropboxapi.com/2/files/download \
             -o "AeroGauge (USA).z64"
 
