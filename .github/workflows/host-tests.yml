@@ -1,0 +1,33 @@
+name: AeroGauge host tests
+
+on:
+  push:
+    branches: [mali-gles-backend]
+    paths:
+      - '.github/workflows/host-tests.yml'
+      - 'docs/**'
+      - 'patches/**'
+  pull_request:
+    branches: [mali-gles-backend]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pinned AeroGauge source
+        uses: actions/checkout@v4
+        with:
+          repository: alondero/aerogauge-recomp
+          ref: 2072f94169544d02ffc2e2e1b249fbdfe302d63e
+          submodules: false
+      - name: Configure dependency-free tests
+        run: cmake -S . -B build-host-tests -G Ninja -DAERO_HOST_TESTS_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build host tests
+        run: cmake --build build-host-tests --parallel 2
+      - name: Run host tests
+        run: ctest --test-dir build-host-tests --output-on-failure
