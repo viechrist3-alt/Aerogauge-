@@ -6,22 +6,23 @@ Ce dépôt prépare une compilation Android ARM64 du projet open source [AeroGau
 
 - Cible : Android ARM64 / Vulkan.
 - APK prévu : debug, non signé pour publication.
-- ROM : jamais stockée dans ce dépôt et jamais ajoutée à l'APK.
+- ROM : téléchargée temporairement depuis Dropbox; jamais stockée dans ce dépôt et jamais ajoutée à l'APK.
 - Compilation : GitHub Actions, déclenchée manuellement.
 - Compatibilité Infinix Hot 60i / Mali-G52 : **non confirmée**. Le pilote Vulkan doit satisfaire les exigences RT64; Vulkan 1.3 seul ne suffit pas.
 
-## Préparer la ROM en privé
+## Préparer Dropbox
 
-La compilation du code recompilé exige le dump USA exact de 8 Mio pendant la génération. Ne l'envoie pas dans ce dépôt public.
+La compilation exige ton propre dump USA de 8 Mio pendant la génération. Le workflow le récupère depuis la racine de ton Dropbox avec l'API Dropbox.
 
-1. Crée un dépôt GitHub **privé** séparé pour ton propre dump et ajoute-y le fichier `AeroGauge (USA).z64` à la racine.
-2. Crée un token GitHub à accès limité à ce seul dépôt privé, avec la permission **Contents: Read-only**. Ne colle jamais le token dans une conversation.
-3. Dans **Settings → Secrets and variables → Actions → New repository secret**, ajoute :
-   - `ROM_REPO` : `ton-compte/nom-du-depot-prive`
-   - `ROM_PATH` : `AeroGauge (USA).z64`
-   - `ROM_TOKEN` : le token à lecture seule
+1. Dans la [Dropbox App Console](https://www.dropbox.com/developers/apps), crée une application **Scoped access** avec l'accès **Full Dropbox** (le fichier se trouve à la racine).
+2. Dans l'onglet **Permissions**, active uniquement `files.content.read`, puis sauvegarde.
+3. Dans l'onglet **Settings**, section **OAuth 2**, génère un access token.
+4. Dans ce dépôt GitHub, ouvre **Settings → Secrets and variables → Actions → New repository secret**.
+5. Ajoute un secret nommé `DROPBOX_ACCESS_TOKEN` et colle-y le token généré.
 
-Le workflow télécharge la ROM temporairement sur le runner GitHub, vérifie qu'elle fait exactement 8 388 608 octets, lance la compilation puis supprime le fichier. Il ne la commit pas et le script de packaging vérifie qu'aucune ROM n'est incluse dans l'APK.
+Ne colle jamais ce token dans une conversation et ne le commit pas dans un fichier. Le token généré depuis la console est temporaire : génère-en un nouveau si celui enregistré expire avant le lancement du workflow. Le scope `files.content.read` autorise la lecture du contenu, pas l'envoi ou la modification de fichiers.
+
+Le workflow télécharge `/AeroGauge (USA).n64` temporairement sur le runner GitHub, vérifie qu'il fait exactement 8 388 608 octets, lance la compilation puis supprime le fichier. Il ne le commit pas et vérifie qu'aucune ROM n'est incluse dans l'APK.
 
 ## Lancer
 
