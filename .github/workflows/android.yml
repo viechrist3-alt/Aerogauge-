@@ -1,0 +1,112 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout AeroGauge source
+        uses: actions/checkout@v4
+        with:
+          repository: alondero/aerogauge-recomp
+          ref: main
+          submodules: recursive
+          path: source
+
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+        with:
+          path: config
+
+      - name: Check ROM secrets
+        env:
+          ROM_REPO: ${{ secrets.ROM_REPO }}
+          ROM_PATH: ${{ secrets.ROM_PATH }}
+          ROM_TOKEN: ${{ secrets.ROM_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$ROM_REPO" || { echo "::error::Missing ROM_REPO secret"; exit 1; }
+          test -n "$ROM_PATH" || { echo "::error::Missing ROM_PATH secret"; exit 1; }
+          test -n "$ROM_TOKEN" || { echo "::error::Missing ROM_TOKEN secret"; exit 1; }
+
+      - name: Download private USA ROM to temporary runner storage
+        working-directory: source
+        env:
+          ROM_REPO: ${{ secrets.ROM_REPO }}
+          ROM_PATH: ${{ secrets.ROM_PATH }}
+          ROM_TOKEN: ${{ secrets.ROM_TOKEN }}
+        run: |
+          set -euo pipefail
+          ENCODED_PATH="$(python3 -c 'import os,urllib.parse; print(urllib.parse.quote(os.environ["ROM_PATH"], safe="/"))')"
+          curl --fail --location --retry 3 \
+            -H "Authorization: Bearer $ROM_TOKEN" \
+            -H "Accept: application/vnd.github.raw" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$ROM_REPO/contents/$ENCODED_PATH" \
+            --output "AeroGauge (USA).z64"
+          SIZE="$(stat -c '%s' 'AeroGauge (USA).z64')"
+          test "$SIZE" = "8388608" || { echo "::error::USA ROM must be exactly 8388608 bytes; received $SIZE"; exit 1; }
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build python3 pkg-config curl unzip zip \
+            libsdl2-dev libvulkan-dev libfreetype-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libdbus-1-dev
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Build debug APK
+        working-directory: source
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME }}
+        run: |
+          set -euo pipefail
+          python3 scripts/build_android.py --jobs 2
+
+      - name: Verify and publish APK artifact
+        working-directory: source
+        run: |
+          set -euo pipefail
+          APK="dist/aerogauge-recomp-android-arm64-debug.apk"
+          test -s "$APK"
+          if unzip -Z1 "$APK" | grep -Eiq '\.(z64|v64|n64|mpk|pak)$'; then
+            echo "::error::Game data unexpectedly found inside APK"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp "$APK" "$RUNNER_TEMP/apk/AeroGauge-Android-ARM64-debug.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aerogauge-android-arm64-debug
+          path: ${{ runner.temp }}/apk/AeroGauge-Android-ARM64-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove temporary ROM and build inputs
+        if: always()
+        working-directory: source
+        run: |
+          rm -f "AeroGauge (USA).z64"
