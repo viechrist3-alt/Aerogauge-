@@ -116,3 +116,39 @@ Ces points montrent que le travail traverse trois couches (port Android, sélect
 - [ ] APK AeroGauge GLES construit et testé.
 
 **Important :** ce document est une spécification d'implémentation et non une déclaration qu'un backend GLES existe déjà.
+
+## Reprise du dépôt — structure réelle vérifiée le 2026-12-09
+
+Le dépôt personnel `viechrist3-alt/Aerogauge-` est le dépôt de configuration/build Android, pas le checkout des sources C++ du jeu. Son workflow `.github/workflows/android.yml` clone séparément `alondero/aerogauge-recomp` dans le dossier `source`, puis clone ce dépôt dans `config`. Les modifications de RT64/Plume doivent donc être conservées comme patches versionnés dans le dépôt de configuration et appliquées au sous-module du checkout source pendant le workflow. Modifier un chemin `src/...` directement à la racine du dépôt de configuration ne modifierait pas le code compilé.
+
+Références vérifiées :
+- AeroGauge upstream HEAD au moment de l'inspection : `2072f94169544d02ffc2e2e1b249fbdfe302d63e`.
+- Sous-module RT64 épinglé par cet upstream : `f0728a2520d5aa735886240de3fee75cc805f6d6`.
+- Sous-module N64ModernRuntime : `cdf5abbd5026fef5c364c676e4667c45e42b6863`.
+- Sous-module RecompFrontend : `b1a1477c6556aeb7ed45defbfb5924f721efebc1`.
+
+Le workflow Android actuel clone `alondero/aerogauge-recomp@main` avec les sous-modules, puis clone la configuration. Il télécharge la ROM privée dans le checkout temporaire source, applique le script de build upstream et produit l'APK. Le point d'injection maintenable est donc :
+1. stocker les patches backend dans le dépôt personnel;
+2. appliquer les patches au checkout `source/lib/rt64` après le checkout upstream et avant la compilation;
+3. vérifier que chaque patch s'applique au commit épinglé;
+4. construire et tester le backend avant de publier un APK.
+
+## Confirmation du blocage Android existant
+
+Le fichier upstream `cmake/Android.cmake` active explicitement `PLUME_SDL_VULKAN_ENABLED` et construit `aero_vulkan`. Le CMake racine active aussi les définitions `PLUME_SDL_VULKAN_ENABLED` et `RT64_SDL_WINDOW_VULKAN` sur Android.
+
+La série de patches Android upstream confirme le contrôle de compatibilité dans RT64 : le patch `0019-rt64-android-cross-build.patch` vérifie que le périphérique Vulkan annonce `descriptorIndexing` et `scalarBlockLayout`; sinon le setup retourne `GraphicsDeviceNotFound`. Ce contrôle protège contre une initialisation Vulkan non prise en charge. Il ne faut pas le supprimer pour forcer le lancement.
+
+Le patch `0020-plume-android-sdl-window.patch` configure la fenêtre SDL et l'initialisation Vulkan pour Android. Il ne constitue pas un backend GLES. Le futur backend doit remplacer cette sélection par une voie SDL OpenGL/EGL cohérente avec RT64 et Plume, tout en conservant le chemin Vulkan intact.
+
+## Gate 1 — sous-étapes révisées
+
+- **G1.0 — intégration des patches** : le workflow de configuration applique les patches du dépôt personnel au checkout source après vérification du commit RT64.
+- **G1.1 — sélection API** : étendre l'énumération et la configuration RT64 pour GLES, ainsi que le mapping AeroGauge; le choix explicite GLES ne doit jamais basculer silencieusement sur Vulkan.
+- **G1.2 — fenêtre/context** : créer le contexte OpenGL ES sur le thread SDL Android et gérer perte/recréation de surface.
+- **G1.3 — Plume RHI** : fournir une implémentation complète de l'interface Plume requise par RT64; aucun backend incomplet ne doit être présenté comme compilable.
+- **G1.4 — shaders** : SPIR-V vers ESSL 3.20, bindings, layouts et push constants validés.
+- **G1.5 — scène verticale** : démarrer AeroGauge, afficher une vraie scène et vérifier les commandes raster/compute.
+- **G1.6 — APK et test matériel** : construire l'APK final, vérifier installation, stabilité et performances sur le Hot 60i.
+
+État de reprise : le dépôt de configuration et la branche sont accessibles; les références upstream et le point d'injection du workflow sont identifiés. Aucun code de backend GLES RT64/Plume n'est encore revendiqué.
