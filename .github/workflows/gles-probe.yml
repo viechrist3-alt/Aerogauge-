@@ -3,7 +3,7 @@ name: Build Android GLES 3.2 Probe
 on:
   workflow_dispatch:
   push:
-    branches: [mali-gles-backend]
+    branches: [mali-gles-probe-integrated]
     paths:
       - 'gles-probe/**'
       - '.github/workflows/gles-probe.yml'
