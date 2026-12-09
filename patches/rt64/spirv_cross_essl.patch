@@ -2,7 +2,7 @@ diff --git a/src/tools/spirv_cross_msl/CMakeLists.txt b/src/tools/spirv_cross_ms
 index 0000000..0000000 100644
 --- a/src/tools/spirv_cross_msl/CMakeLists.txt
 +++ b/src/tools/spirv_cross_msl/CMakeLists.txt
-@@ -9,7 +9,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+@@ -9,9 +9,11 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
  
  add_executable(spirv_cross_msl "spirv_cross_msl.cpp")
 +add_executable(spirv_cross_essl "spirv_cross_essl.cpp")
@@ -20,7 +20,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/src/tools/spirv_cross_msl/spirv_cross_essl.cpp
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,74 @@
 +#include "spirv_glsl.hpp"
 +#include "spirv_parser.hpp"
 +
