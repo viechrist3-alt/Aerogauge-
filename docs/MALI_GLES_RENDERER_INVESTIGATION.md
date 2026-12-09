@@ -94,3 +94,35 @@ Do not vendor GLideN64 into the GPLv3 AeroGauge build on the assumption that GPL
 If RT64's Vulkan-specific assumptions make this proof too large, the fallback investigation is a clean-room GLES renderer with a documented command coverage plan, not a direct GLideN64 code import.
 
 No Android APK should be generated as a purported Mali-compatible build until the GLES workload proof and physical-device validation pass.
+
+
+## Exact pinned-source audit (2026-12-09)
+
+The audit was checked against the exact RT64 gitlink recorded by the upstream AeroGauge tree, not an arbitrary latest RT64 checkout:
+
+- AeroGauge upstream pins `lib/rt64` at `f0728a2520d5aa735886240de3fee75cc805f6d6`.
+- At that RT64 revision, `src/contrib/plume` is pinned to `renderbag/plume` commit `51b1ad443b9f202c5cfc930ae25345d3f2ba7716`.
+- The Plume CMake source list unconditionally compiles `plume_vulkan.cpp`; it appends `plume_metal.cpp` on Apple and `plume_d3d12.cpp` on Windows. There is no OpenGL or GLES source/backend option.
+- Plume's RHI is a meaningful abstraction, but it is not a tiny wrapper: it includes command lists, buffer/texture allocation and views, descriptor sets, barriers, compute dispatch, graphics pipelines, swapchain acquire/present, and optional ray-tracing commands.
+- RT64's shader build uses DXC to produce SPIR-V for the non-Windows path. The shader library embeds a substantial collection of compute and graphics SPIR-V modules. SPIRV-Cross is present as a dependency for Metal translation, but the current build does not produce GLSL ES or define a GLES shader format.
+- RT64's shader/RHI paths also expose optional ray-tracing work. OpenGL ES 3.2 has compute shaders, but it does not provide a standard Vulkan-style hardware ray-tracing pipeline. The GLES backend must report ray tracing as unavailable and ensure the RT64 renderer safely skips every optional RT-only resource and dispatch path. That must be proven by code-path tests, not assumed.
+
+### What a real GLES backend must cover
+
+1. **Android surface lifecycle:** create/recreate EGL context and surface around the existing Android/SDL activity lifecycle; handle pause, resume, resize and context loss.
+2. **Core RHI objects:** GLES implementations for buffers, textures, views, samplers, shader programs, pipeline layouts, descriptor-set binding, framebuffers and swapchain presentation.
+3. **Command translation:** map RT64 command lists to GLES state changes and calls; implement buffer/texture copies, resolves, barriers and compute dispatch with correct ordering.
+4. **Shader path:** generate GLSL ES 3.20 from the RT64 shader sources or translate compatible SPIR-V. A generic SPIRV-Cross invocation alone is not enough: descriptor sets, push constants, storage buffers, image formats, HLSL packing/layout, specialization constants and compute image access need explicit mapping and validation.
+5. **Capability policy:** advertise only formats, sample counts, texture limits, compute limits and extensions actually supported by the device. Disable optional ray tracing and any unsupported HDR/MSAA path rather than exposing false capabilities.
+6. **Game validation:** exercise the exact AeroGauge boot/menu/race workloads and game-specific framebuffer/depth behavior. A triangle-only demo proves EGL works, not that RT64 works.
+
+### Recommended implementation sequence
+
+- **Gate 0 — GLES device probe:** Android ARM64 app creates an EGL OpenGL ES 3.2 context, queries extensions/limits, compiles a small GLSL ES shader, creates color/depth attachments, draws, and presents. This is a device/API smoke test only.
+- **Gate 1 — Plume GLES backend skeleton:** add a new backend without deleting or altering the Vulkan backend; compile it in CI and implement resource/context lifecycle.
+- **Gate 2 — RHI conformance tests:** buffers, textures, shader bindings, render targets, depth, compute dispatch, barriers, copy/resolve and surface recreation.
+- **Gate 3 — RT64 shader port:** build and validate the shader library for GLES; reject unsupported shader features at compile time.
+- **Gate 4 — RT64 workload integration:** run real RT64 display-list and framebuffer work through the GLES backend.
+- **Gate 5 — Android APK and physical Hot 60i testing:** boot, menus, full race, audio, touch, suspend/resume, save behavior and sustained frame pacing.
+
+A GLES device probe can be delivered independently, but it must never be described as an AeroGauge renderer or a playable APK. The next meaningful code milestone is Gate 0 followed by a separate Plume backend branch. Keep Vulkan intact as a reference until the GLES path passes RT64 workload tests.
