@@ -22,7 +22,7 @@ La compilation exige ton propre dump USA de 8 Mio pendant la génération. Le wo
 
 Ne colle jamais ce token dans une conversation et ne le commit pas dans un fichier. Le token généré depuis la console est temporaire : génère-en un nouveau si celui enregistré expire avant le lancement du workflow. Le scope `files.content.read` autorise la lecture du contenu, pas l'envoi ou la modification de fichiers.
 
-Le workflow télécharge `/AeroGauge (USA).n64` temporairement sur le runner GitHub, vérifie qu'il fait exactement 8 388 608 octets, lance la compilation puis supprime le fichier. Il ne le commit pas et vérifie qu'aucune ROM n'est incluse dans l'APK.
+Le workflow télécharge `/AeroGauge (USA).n64` depuis Dropbox, le place temporairement sous le nom attendu `AeroGauge (USA).z64` sur le runner GitHub, vérifie qu'il fait exactement 8 388 608 octets, lance la compilation puis supprime le fichier. Il ne le commit pas et vérifie qu'aucune ROM n'est incluse dans l'APK.
 
 ## Lancer
 
