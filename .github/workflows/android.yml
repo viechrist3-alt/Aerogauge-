@@ -19,14 +19,33 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: alondero/aerogauge-recomp
-          ref: main
+          # Pin the source while the GLES backend patches are developed and validated.
+          ref: 2072f94169544d02ffc2e2e1b249fbdfe302d63e
           submodules: recursive
           path: source
 
       - name: Checkout build configuration
         uses: actions/checkout@v4
         with:
+          ref: mali-gles-backend
           path: config
+
+      - name: Apply local RT64 and Plume patches
+        run: |
+          set -euo pipefail
+          SERIES="config/patches/rt64/series.txt"
+          if [ ! -f "$SERIES" ]; then
+            echo "No local RT64/Plume patch series yet; using the pinned upstream sources."
+            exit 0
+          fi
+          while IFS= read -r patch || [ -n "$patch" ]; do
+            case "$patch" in ''|'#'*) continue ;; esac
+            PATCH_FILE="config/patches/rt64/$patch"
+            test -s "$PATCH_FILE" || { echo "::error::Missing patch: $PATCH_FILE"; exit 1; }
+            git -C source/lib/rt64 apply --check "$GITHUB_WORKSPACE/$PATCH_FILE"
+            git -C source/lib/rt64 apply "$GITHUB_WORKSPACE/$PATCH_FILE"
+            echo "Applied $patch"
+          done < "$SERIES"
 
       - name: Download private ROM from Dropbox
         working-directory: source
