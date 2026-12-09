@@ -39,7 +39,7 @@ jobs:
       - name: Install Android SDK components
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Build probe APK
         working-directory: gles-probe
