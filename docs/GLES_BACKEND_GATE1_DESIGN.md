@@ -159,4 +159,4 @@ Le workflow Android `48336184113` a validé le checkout du commit source épingl
 
 Pour éviter que l'absence de ROM bloque toutes les validations, un workflow indépendant `.github/workflows/host-tests.yml` a été ajouté. Il récupère le commit upstream épinglé sans sous-modules et exécute les tests CMake `AERO_HOST_TESTS_ONLY`, qui ne nécessitent ni ROM, ni sous-modules, ni secret Dropbox. Ce workflow ne valide pas RT64 ni le backend GLES; il fournit une vérification de non-régression du code hôte indépendant.
 
-État de ce workflow au moment de l'ajout : configuration CMake réussie; compilation des tests en cours. Le résultat final doit être lu dans GitHub Actions avant d'être annoncé.
+Résultat confirmé : workflow `48339587540` réussi. Les 12 tests hôtes sont passés (100 %, 0 échec). Cela valide uniquement la suite de tests sans ROM; ce n'est pas un test RT64/GLES.
