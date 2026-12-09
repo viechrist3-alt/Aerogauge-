@@ -49,3 +49,48 @@ The ROM is not stored in this repository's current root tree. The Android workfl
 ## Current conclusion
 
 Do not create another APK from the current RT64/Vulkan source and call it Mali-compatible. The next engineering deliverable is a small renderer-interface proof of concept, not a release APK.
+
+## Deeper integration and license review (2026-12-09)
+
+### GLideN64: technically relevant, not a drop-in renderer
+
+The upstream GLideN64 source has a real Android/EGL/OpenGL implementation:
+- Its CMake enables `ANDROID`, defines `OS_ANDROID` and `EGL`, and compiles Android-specific EGL and framebuffer-readback sources.
+- Its Mupen64Plus display-window backend requests an OpenGL context and owns its GL context/window lifecycle through Mupen64Plus Video Extension callbacks.
+- Its graphics path implements N64 RSP/RDP command processing internally. It expects Mupen64Plus-style core structures and calls such as `InitiateGFX`, `ProcessDList`, `ProcessRDPList`, `RomOpen`, and framebuffer callbacks.
+
+AeroGauge does not use that plugin ABI. Its runtime gives the renderer an `OSTask` through `RendererContext::send_dl`, with RDRAM, DMEM/IMEM and VI/DPC registers owned by its own runtime. Therefore an adapter would have to:
+1. Create and own an Android EGL/GLES context without taking over the app's SDL/Android surface lifecycle.
+2. Map the runtime's `OSTask` fields into GLideN64's expected RSP task/DMEM register layout.
+3. Bridge RDRAM, DMEM, IMEM, DPC/VI registers, interrupts and framebuffer ownership.
+4. Prevent the plugin from independently creating or swapping a window; present into the host surface instead.
+5. Reproduce AeroGauge's game-specific hooks, especially its display-list depth correction, HUD rewrites, and full-track handling, at the correct point in the GLideN64 command pipeline.
+6. Test F3DEX microcode behavior, since this game uses F3DEX v1, not F3DEX2.
+
+That is a real integration project, not a library swap. GLideN64 is still valuable as a technical reference and a possible route only if the license issue below is resolved.
+
+### License compatibility is a blocking review item
+
+- AeroGauge Recompiled declares GNU GPL version 3 in its repository license.
+- GLideN64's repository license states GNU GPL version 2, without an explicit "or any later version" grant in the license header.
+- Do not combine or distribute these codebases as one linked work unless the relevant copyright holders provide a compatible licensing grant or qualified legal review confirms a permitted arrangement. This document does not make a legal determination.
+
+RT64's repository declares the MIT license, so continuing with an RT64-native backend is the cleaner licensing direction for this project, subject to checking the exact pinned RT64 revision and all dependencies.
+
+### RT64 backend scope: larger than adding a Plume option
+
+The current RT64 CMake and Plume CMake describe Vulkan, D3D12 and Metal paths; Plume currently compiles `plume_vulkan.cpp` as its always-present backend and conditionally adds D3D12 or Metal. RT64 shader generation is also built around DXC output for DXIL/SPIR-V. There is no OpenGL ES backend hidden behind a CMake switch.
+
+A genuine GLES path would require a new graphics backend across Plume/RT64, plus shader translation and replacements for Vulkan-specific resource, synchronization, render-pass, descriptor, and presentation behavior. The Mali device's GLES 3.2 is a useful target, but it does not make Vulkan-only code run on GLES.
+
+### Updated engineering decision
+
+Do not vendor GLideN64 into the GPLv3 AeroGauge build on the assumption that GPLv2 and GPLv3 are interchangeable. Keep it as a technical reference while checking whether a compatible permission exists. The primary implementation track remains an RT64/Plume OpenGL ES backend, but first produce a minimal feasibility branch/prototype for:
+- creating a GLES 3.2 context on Android;
+- compiling a minimal RT64 shader path to GLSL ES;
+- creating a color/depth target and presenting it;
+- proving the backend can submit one RT64 workload.
+
+If RT64's Vulkan-specific assumptions make this proof too large, the fallback investigation is a clean-room GLES renderer with a documented command coverage plan, not a direct GLideN64 code import.
+
+No Android APK should be generated as a purported Mali-compatible build until the GLES workload proof and physical-device validation pass.
