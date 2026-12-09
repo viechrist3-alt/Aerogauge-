@@ -1,0 +1,2 @@
+# Ordered local patches applied to source/lib/rt64 by the Android workflow.
+# Add one patch filename per line after validating it against the pinned RT64 commit.
