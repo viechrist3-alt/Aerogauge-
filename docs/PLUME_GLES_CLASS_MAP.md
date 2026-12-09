@@ -67,7 +67,7 @@ L'inspection des sources amont confirme les points suivants :
 - Le choix du backend passe par `UserConfiguration::GraphicsAPI`; ajouter seulement une classe Plume ne suffit donc pas. Il faudra ajouter proprement l'option GLES, sa sérialisation et sa validation de disponibilité.
 - Le CMake Plume ajoute actuellement `plume_vulkan.cpp` comme source de base, puis Metal ou D3D12 selon la plateforme. Le backend GLES devra être ajouté explicitement pour Android, sans retirer Vulkan des autres cibles.
 - Les shaders RT64 sont compilés depuis HLSL en SPIR-V. Le compilateur RT64 traite actuellement DXIL et SPIR-V, pas ESSL. Un backend GLES ne peut donc pas transmettre directement les blobs SPIR-V à `glShaderSource`.
-- Il faut une étape de traduction SPIR-V vers GLSL ES (par exemple SPIRV-Cross avec options ESSL), ou une chaîne de compilation HLSL vers ESSL validée. Les bindings, push constants, layouts, images de stockage et compute doivent être testés avant de déclarer les shaders compatibles.
+- Le sous-module SPIRV-Cross est déjà présent dans RT64, mais l'outil actuellement configuré dans `src/tools/spirv_cross_msl` ne lie que `spirv-cross-core` et `spirv-cross-msl`. Il faudra activer/relier explicitement le backend `spirv-cross-glsl` et utiliser son mode ESSL (ou créer une conversion au build). Les bindings, push constants, layouts, images de stockage et compute doivent être testés avant de déclarer les shaders compatibles.
 - Le chemin de création de fenêtre RT64 contient encore des branches Android marquées « unimplemented » lorsque l'application doit créer elle-même une fenêtre. Le port doit réutiliser le `ANativeWindow` fourni par le frontend Android et gérer le cycle de vie de la surface EGL.
 
 ## Ordre d'intégration corrigé
