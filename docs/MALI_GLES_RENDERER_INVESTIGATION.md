@@ -161,3 +161,17 @@ SPIRV-Cross is a plausible translation component, but not a drop-in switch. The 
 A useful first translation experiment is not to translate the entire shader library at once: select a simple fullscreen vertex/pixel pair, compile it to SPIR-V with the existing DXC command, translate it to GLSL ES 3.20, then compile/link it in the Android probe. Next add one representative compute shader with storage-buffer or storage-image bindings. This isolates shader-translation compatibility before Plume backend work expands.
 
 The existing probe was expanded to test an offscreen RGBA8 + depth24 framebuffer and a GLSL ES compute shader dispatch in addition to the fullscreen surface draw. These checks are API smoke tests only; they do not yet test SPIRV-Cross output or RT64 shaders.
+
+
+## CI SDK setup correction — second failure and revised fix
+
+The second probe workflow attempt (`48332600650`) failed in the SDK configuration step, before Gradle invoked the Android build. The failure was the hard-coded assumption that the runner had `$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager`; the expected file was not present. No Java/Android source compilation was attempted in that run.
+
+The workflow has now been changed to use `android-actions/setup-android@v4` with an explicit `packages: 'platform-tools'` input, then invoke `sdkmanager` from the action-provided PATH to install Android 35 and Build Tools 35.0.0. This also explicitly avoids the deprecated SDK package named `tools`, which Google no longer publishes. Checkout and Java setup actions were updated to current major versions. The updated workflow is committed, but a successful run/artifact has not yet been observed.
+
+The probe's source has also been expanded to test:
+- GLES 3.2 graphics shader compilation/linking and surface draw.
+- An offscreen RGBA8 color attachment plus depth24 renderbuffer framebuffer.
+- GLSL ES compute shader compilation, dispatch and a memory barrier.
+
+These tests are still unverified on a real Mali-G52. The CI runner cannot certify the Hot 60i's driver behavior.
