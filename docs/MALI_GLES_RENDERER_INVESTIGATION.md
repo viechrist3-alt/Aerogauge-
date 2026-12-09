@@ -135,3 +135,29 @@ A standalone Java/GLSurfaceView probe now exists under `gles-probe/`. It reports
 A dedicated workflow, `.github/workflows/gles-probe.yml`, builds the probe without downloading the game ROM. The first CI attempt reached the Android SDK setup action but failed before compilation because that action invoked `sdkmanager tools`, which returned `Warning: Failed to find package 'tools'`. The workflow was changed to use the runner's preinstalled Android SDK directly and install only `platforms;android-35` and `build-tools;35.0.0`. A successful rerun and APK artifact are not yet confirmed.
 
 The probe source and workflow are committed on `mali-gles-backend`. Until the CI build succeeds and the APK is run on the physical Hot 60i, Gate 0 remains **in progress**. Even a successful probe will only validate basic GLES 3.2 driver functionality; it will not validate RT64.
+
+
+## RT64 shader pipeline audit at the pinned revision
+
+The exact pinned RT64 CMake build confirms that non-Windows shaders are compiled from HLSL by DXC into Vulkan SPIR-V:
+
+- `DXC_SPV_OPTS` targets Vulkan 1.0 and forces `-fvk-use-dx-layout`.
+- Vertex shaders add `-fvk-invert-y`.
+- The RT library path uses Vulkan 1.1 / SPIR-V 1.4 and explicitly enables ray-tracing and descriptor-indexing SPIR-V extensions.
+- The shader library embeds many SPIR-V compute shaders (framebuffer change tracking, framebuffer reads/writes, RSP processing, texture decode/resolve, histogram and filters) as well as graphics shaders for composition, post-processing, video output and debug rendering.
+- At runtime on Android/Linux, RT64's shader library selects SPIR-V as its shader format. It does not currently request GLSL ES.
+
+### GLES shader translation implications
+
+SPIRV-Cross is a plausible translation component, but not a drop-in switch. The GLES path would need to:
+
+1. Translate each SPIR-V module to GLSL ES 3.20 with the required extensions and precision declarations.
+2. Remap Vulkan descriptor-set/binding pairs to GLES texture units, image units and UBO/SSBO binding points.
+3. Convert push-constant ranges into a stable UBO layout and upload path.
+4. Validate DX layout / std430 compatibility and all shader structure offsets, especially packed N64 framebuffer and RSP data.
+5. Handle storage images, image formats, atomics and compute barriers with GLES-supported formats and access rules.
+6. Exclude RT-only shader libraries and pipeline creation on GLES, with capability checks that prevent accidental calls to `traceRays`, acceleration-structure creation and RT descriptor bindings.
+
+A useful first translation experiment is not to translate the entire shader library at once: select a simple fullscreen vertex/pixel pair, compile it to SPIR-V with the existing DXC command, translate it to GLSL ES 3.20, then compile/link it in the Android probe. Next add one representative compute shader with storage-buffer or storage-image bindings. This isolates shader-translation compatibility before Plume backend work expands.
+
+The existing probe was expanded to test an offscreen RGBA8 + depth24 framebuffer and a GLSL ES compute shader dispatch in addition to the fullscreen surface draw. These checks are API smoke tests only; they do not yet test SPIRV-Cross output or RT64 shaders.
