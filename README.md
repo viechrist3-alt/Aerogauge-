@@ -4,11 +4,11 @@ Ce dépôt prépare une compilation Android ARM64 du projet open source [AeroGau
 
 ## État
 
-- Cible : Android ARM64 / Vulkan.
+- Cible actuelle : Android ARM64. La branche `mali-gles-backend` étudie une voie OpenGL ES 3.2 pour le Mali-G52; aucun backend GLES n'est encore implémenté.
 - APK prévu : debug, non signé pour publication.
 - ROM : téléchargée temporairement depuis Dropbox; jamais stockée dans ce dépôt et jamais ajoutée à l'APK.
 - Compilation : GitHub Actions, déclenchée manuellement.
-- Compatibilité Infinix Hot 60i / Mali-G52 : **non confirmée**. Le pilote Vulkan doit satisfaire les exigences RT64; Vulkan 1.3 seul ne suffit pas.
+- Compatibilité Infinix Hot 60i / Mali-G52 : **non confirmée**. Le build Vulkan actuel n'est pas considéré compatible. Le rapport `docs/MALI_GLES_RENDERER_INVESTIGATION.md` décrit les obstacles techniques et de licence.
 
 ## Préparer Dropbox
 
@@ -30,6 +30,6 @@ Ouvre **Actions → Build Android APK → Run workflow**. En cas de succès, ré
 
 ## Limites importantes
 
-Le projet amont utilise RT64/Vulkan. Le pilote Mali du Hot 60i n'a pas encore été validé avec les fonctionnalités Vulkan requises. Une compilation réussie ne garantit donc ni le lancement ni de bonnes performances sur ce téléphone. Turnip est destiné aux GPU Qualcomm Adreno, pas à Mali.
+Le projet amont utilise actuellement RT64 avec un chemin de rendu Vulkan sur Android. Le pilote Mali du Hot 60i n'a pas été validé avec les fonctionnalités Vulkan requises. Une compilation réussie ne garantit donc ni le lancement ni de bonnes performances sur ce téléphone. Turnip est destiné aux GPU Qualcomm Adreno, pas à Mali. La piste GLES exige un véritable backend; changer un drapeau CMake ne suffit pas.
 
 Les contrôles tactiles, les options graphiques et le multijoueur local en écran partagé proviennent du projet amont. Le multijoueur en ligne n'est pas pris en charge.
