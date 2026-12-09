@@ -2,7 +2,7 @@ diff --git a/src/tools/spirv_cross_msl/CMakeLists.txt b/src/tools/spirv_cross_ms
 index 0000000..0000000 100644
 --- a/src/tools/spirv_cross_msl/CMakeLists.txt
 +++ b/src/tools/spirv_cross_msl/CMakeLists.txt
-@@ -9,9 +9,11 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+@@ -9,8 +9,10 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
  
  add_executable(spirv_cross_msl "spirv_cross_msl.cpp")
 +add_executable(spirv_cross_essl "spirv_cross_essl.cpp")
