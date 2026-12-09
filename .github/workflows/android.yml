@@ -31,22 +31,33 @@ jobs:
           ref: mali-gles-backend
           path: config
 
-      - name: Apply local RT64 and Plume patches
+      - name: Inject local RT64 patch hook after upstream patches
         run: |
           set -euo pipefail
-          SERIES="config/patches/rt64/series.txt"
-          if [ ! -f "$SERIES" ]; then
-            echo "No local RT64/Plume patch series yet; using the pinned upstream sources."
-            exit 0
-          fi
-          while IFS= read -r patch || [ -n "$patch" ]; do
-            case "$patch" in ''|'#'*) continue ;; esac
-            PATCH_FILE="config/patches/rt64/$patch"
-            test -s "$PATCH_FILE" || { echo "::error::Missing patch: $PATCH_FILE"; exit 1; }
-            git -C source/lib/rt64 apply --check "$GITHUB_WORKSPACE/$PATCH_FILE"
-            git -C source/lib/rt64 apply "$GITHUB_WORKSPACE/$PATCH_FILE"
-            echo "Applied $patch"
-          done < "$SERIES"
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("source/scripts/build_android.py")
+          source = path.read_text(encoding="utf-8")
+          anchor = '    apply_platform_patches(ROOT, "android")\n'
+          hook = """    # Project-local RT64/Plume patches run after upstream Android patches.
+              local_patch_dir = Path(os.environ["AERO_CONFIG_DIR"]) / "patches" / "rt64"
+              series = local_patch_dir / "series.txt"
+              if series.is_file():
+                  for patch_name in series.read_text(encoding="utf-8").splitlines():
+                      patch_name = patch_name.strip()
+                      if not patch_name or patch_name.startswith("#"):
+                          continue
+                      patch_file = local_patch_dir / patch_name
+                      if not patch_file.is_file():
+                          raise RuntimeError(f"Missing local RT64 patch: {patch_file}")
+                      run("git", "-C", ROOT / "lib/rt64", "apply", "--check", patch_file)
+                      run("git", "-C", ROOT / "lib/rt64", "apply", patch_file)
+                      print(f"Applied local RT64 patch: {patch_name}")
+          """
+          if source.count(anchor) != 1:
+              raise SystemExit("Could not uniquely locate upstream Android patch hook")
+          path.write_text(source.replace(anchor, anchor + hook), encoding="utf-8")
+          PY
 
       - name: Download private ROM from Dropbox
         working-directory: source
@@ -95,6 +106,7 @@ jobs:
         working-directory: source
         env:
           JAVA_HOME: ${{ env.JAVA_HOME }}
+          AERO_CONFIG_DIR: ${{ github.workspace }}/config
         run: |
           set -euo pipefail
           python3 scripts/build_android.py --jobs 2
