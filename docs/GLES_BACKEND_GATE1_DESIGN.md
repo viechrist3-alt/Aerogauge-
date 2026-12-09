@@ -178,3 +178,34 @@ Découpage de réalisation :
 6. Brancher la sélection RT64 et la fenêtre SDL/EGL dans le même patch compilable.
 
 Aucun stub ne sera présenté comme un backend opérationnel. Le prochain changement de code doit compiler dans le vrai checkout upstream et passer CI.
+
+## G1.1 — Inventaire du chemin RT64 et critères MVP
+
+Audit ciblé du commit RT64 `f0728a2520d5aa735886240de3fee75cc805f6d6` :
+
+### Sélection du backend
+- `src/common/rt64_user_configuration.h` définit actuellement D3D12, Vulkan, Metal et Automatic.
+- `src/hle/rt64_application.cpp` résout le choix, crée `RenderInterface`, puis `RenderDevice`, et construit ensuite les workers et la swapchain.
+- Sur Windows seulement, le chemin automatique peut retenter avec l'autre API.
+- Un workaround de compatibilité peut forcer Vulkan après création du périphérique. Une API GLES explicite devra être exclue de ce fallback.
+- Le backend Vulkan est créé avec `CreateVulkanInterface(appWindow->windowHandle)` dans la configuration SDL Vulkan actuelle. GLES devra disposer de son propre constructeur d'interface et d'un contexte SDL/EGL créé avant `createDevice()`.
+
+### Besoins réels observés dans le code RT64
+- RT64 utilise plusieurs workers Plume : listes DIRECT et COPY; les opérations compute sont orchestrées par les workers graphiques.
+- Les descripteurs déclarent des constant buffers, structured buffers, formatted buffers, textures et read/write textures.
+- Les shaders raster du chemin SPIR-V sont précompilés et optimisés par specialization constants avant `device->createShader(..., RenderShaderFormat::SPIRV)`.
+- Les ensembles de descripteurs du framebuffer incluent des ressources de compute et des sorties read/write.
+- Les structures de descripteurs contiennent aussi les ressources ray tracing (BVH, hit data, accumulations); elles sont conditionnelles à la configuration `raytracing`, ce qui doit être désactivé pour le profil GLES initial.
+
+### Conséquence pour le MVP GLES
+Le premier backend ne peut pas se limiter à dessiner les triangles raster. Il doit au minimum supporter les capacités de Plume réellement requises par RT64 : buffers uniformes/structurés, textures et images read/write, samplers, framebuffers, pipelines graphics et compute, dispatch/barrières, copies, synchronisation et swapchain. Les fonctionnalités ray tracing/AS/SBT doivent être signalées absentes et leur création/appel évités par RT64.
+
+### Critères d'acceptation avant de brancher l'API
+1. Un test Plume GLES autonome crée un contexte SDL/EGL et un RenderDevice GLES.
+2. Les shaders raster SPIR-V sont convertis en ESSL 3.20; la conversion couvre les layouts et les bindings utilisés par RT64.
+3. Un test compute réel valide les SSBO, images read/write et les barrières; le simple probe compute antérieur ne suffit pas.
+4. Un test de swapchain dessine et présente plusieurs frames, gère resize/recréation de surface et vérifie les erreurs GL.
+5. Les tests sont exécutés sur Android émulateur/CI, puis sur le Mali-G52 réel.
+6. Seulement après ces gates, ajouter `GraphicsAPI::OpenGLES` et connecter la création de l'interface dans RT64.
+
+**Décision de périmètre :** la voie GLES complète est une tâche de portage de RHI, pas un simple patch de sélection d'API. Le MVP doit désactiver explicitement les fonctions RT non supportées, mais conserver tout le chemin compute classique utilisé par RT64.
