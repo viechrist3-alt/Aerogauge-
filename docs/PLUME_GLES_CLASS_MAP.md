@@ -58,6 +58,28 @@ Le backend ne doit être référencé dans le CMake RT64 qu'après :
 - tests d'erreurs GL après chaque groupe d'opérations;
 - vérification que les capacités annoncées sont un sous-ensemble exact des capacités réellement exposées.
 
+
+## Première sonde native de capacités GLES (NDK)
+
+Le fichier `gles-probe/app/src/main/cpp/native_probe.cpp` interroge maintenant le contexte EGL courant depuis JNI et relève les limites utiles au futur RHI :
+
+- version GLES, renderer et vendor;
+- taille maximale des textures et nombre de couches;
+- unités de texture, attributs vertex et bindings UBO/SSBO;
+- taille maximale d'un SSBO;
+- unités image et limites de dispatch/workgroup compute;
+- présence des extensions timer query, KHR_debug et ASTC LDR;
+- erreur GL restante à la fin du relevé.
+
+Cette sonde est une étape de diagnostic et non une implémentation de `RenderDevice`. Les capacités sont relevées sur le téléphone au lancement; aucune valeur de capacité n'est codée en dur pour le Mali-G52. Le workflow de la sonde est également configuré pour se déclencher sur la branche `mali-gles-probe-integrated`.
+
+## Ce que ce jalon ne valide pas
+
+- Il ne compile pas encore `plume_gles.cpp`.
+- Il ne traduit pas encore les shaders RT64 en ESSL.
+- Il ne crée pas de swapchain EGL pour RT64.
+- Il ne lance pas AeroGauge sur le backend GLES.
+
 ## Limite actuelle
 
 Le dépôt contient un probe Java GLES 3.2 et des documents d'audit. Aucun backend Plume GLES C++ n'a encore été écrit ou compilé. Ce fichier est un plan de classes, pas une preuve de support graphique.
