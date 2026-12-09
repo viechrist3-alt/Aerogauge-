@@ -152,3 +152,11 @@ Le patch `0020-plume-android-sdl-window.patch` configure la fenêtre SDL et l'in
 - **G1.6 — APK et test matériel** : construire l'APK final, vérifier installation, stabilité et performances sur le Hot 60i.
 
 État de reprise : le dépôt de configuration et la branche sont accessibles; les références upstream et le point d'injection du workflow sont identifiés. Aucun code de backend GLES RT64/Plume n'est encore revendiqué.
+
+## CI reprise du 2026-12-09
+
+Le workflow Android `48336184113` a validé le checkout du commit source épinglé, le checkout du dépôt de configuration et l'injection du hook local dans `scripts/build_android.py`. Il s'est arrêté avant la compilation : le secret GitHub Actions `DROPBOX_ACCESS_TOKEN` est absent (`Missing DROPBOX_ACCESS_TOKEN secret`). Le téléchargement de la ROM privée n'a donc pas pu démarrer. Aucun problème de compilation C++ n'a été observé dans ce run, car les étapes de compilation ont été ignorées.
+
+Pour éviter que l'absence de ROM bloque toutes les validations, un workflow indépendant `.github/workflows/host-tests.yml` a été ajouté. Il récupère le commit upstream épinglé sans sous-modules et exécute les tests CMake `AERO_HOST_TESTS_ONLY`, qui ne nécessitent ni ROM, ni sous-modules, ni secret Dropbox. Ce workflow ne valide pas RT64 ni le backend GLES; il fournit une vérification de non-régression du code hôte indépendant.
+
+État de ce workflow au moment de l'ajout : configuration CMake réussie; compilation des tests en cours. Le résultat final doit être lu dans GitHub Actions avant d'être annoncé.
