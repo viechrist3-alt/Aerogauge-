@@ -16,6 +16,8 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 public final class MainActivity extends Activity {
+    static { System.loadLibrary("aerogauge_gles_native"); }
+    private static native String nativeDescribeCurrentContext();
     private TextView status;
     private ProbeView surface;
 
@@ -70,6 +72,7 @@ public final class MainActivity extends Activity {
             int[] version = new int[2];
             GLES32.glGetIntegerv(GLES32.GL_MAJOR_VERSION, version, 0);
             GLES32.glGetIntegerv(GLES32.GL_MINOR_VERSION, version, 1);
+            String nativeInfo = nativeDescribeCurrentContext();
             String glVersion = GLES32.glGetString(GLES32.GL_VERSION);
             String renderer = GLES32.glGetString(GLES32.GL_RENDERER);
             String vendor = GLES32.glGetString(GLES32.GL_VENDOR);
@@ -125,7 +128,7 @@ public final class MainActivity extends Activity {
                     + "Compute shader + dispatch: %s\nVersion: %s",
                     version[0], version[1], renderer, vendor,
                     framebufferOk ? "PASS" : "FAIL",
-                    computeOk ? "PASS" : "FAIL", glVersion);
+                    computeOk ? "PASS" : "FAIL", nativeInfo, glVersion);
             report(testSummary);
         }
 
