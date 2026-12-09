@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [mali-gles-backend]
+    branches: [mali-gles-probe-integrated]
     paths:
       - '.github/workflows/android.yml'
       - 'patches/rt64/**'
@@ -28,7 +28,7 @@ jobs:
       - name: Checkout build configuration
         uses: actions/checkout@v4
         with:
-          ref: mali-gles-backend
+          ref: mali-gles-probe-integrated
           path: config
 
       - name: Inject local RT64 patch hook after upstream patches
