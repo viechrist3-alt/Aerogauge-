@@ -27,35 +27,20 @@ jobs:
       - name: Download private ROM from Dropbox
         working-directory: source
         env:
-          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
-          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
-          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           set +x
-          test -n "$DROPBOX_APP_KEY" || { echo "::error::Missing DROPBOX_APP_KEY secret"; exit 1; }
-          test -n "$DROPBOX_APP_SECRET" || { echo "::error::Missing DROPBOX_APP_SECRET secret"; exit 1; }
-          test -n "$DROPBOX_REFRESH_TOKEN" || { echo "::error::Missing DROPBOX_REFRESH_TOKEN secret"; exit 1; }
-
-          TOKEN_RESPONSE="$RUNNER_TEMP/dropbox-token.json"
-          curl --silent --show-error --fail --retry 3 \
-            -u "$DROPBOX_APP_KEY:$DROPBOX_APP_SECRET" \
-            -d grant_type=refresh_token \
-            --data-urlencode "refresh_token=$DROPBOX_REFRESH_TOKEN" \
-            https://api.dropbox.com/oauth2/token \
-            -o "$TOKEN_RESPONSE"
-
-          ACCESS_TOKEN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["access_token"])' "$TOKEN_RESPONSE")"
-          rm -f "$TOKEN_RESPONSE"
+          test -n "$DROPBOX_ACCESS_TOKEN" || { echo "::error::Missing DROPBOX_ACCESS_TOKEN secret"; exit 1; }
 
           curl --silent --show-error --fail --retry 3 \
             -X POST \
-            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            -H "Authorization: Bearer $DROPBOX_ACCESS_TOKEN" \
             -H 'Dropbox-API-Arg: {"path":"/AeroGauge (USA).n64"}' \
             https://content.dropboxapi.com/2/files/download \
             -o "AeroGauge (USA).n64"
 
-          unset ACCESS_TOKEN
+          unset DROPBOX_ACCESS_TOKEN
           SIZE="$(stat -c '%s' 'AeroGauge (USA).n64')"
           test "$SIZE" = "8388608" || { echo "::error::ROM must be exactly 8388608 bytes; received $SIZE"; exit 1; }
 
