@@ -231,3 +231,40 @@ Inspection directe du sous-module RT64 à la révision `f0728a2520d5aa735886240d
 5. Seulement après, commencer les tests RHI et shaders.
 
 **Barrière de qualité :** aucune modification de l'énumération seule ne sera présentée comme un backend. Aucun APK ne doit être étiqueté GLES tant qu'une scène AeroGauge n'est pas réellement rendue par cette voie.
+
+
+## G1.2 — Décision d'architecture Plume GLES (après lecture de l'interface)
+
+La révision Plume réellement embarquée par RT64 est `51b1ad443b9f202c5cfc930ae25345d3f2ba7716`. Son CMake ne compile actuellement que `plume_vulkan.cpp` sur Android/Linux; il n'existe aucun fichier backend GLES dans cette révision.
+
+L'interface abstraite `plume_render_interface.h` est beaucoup plus large qu'un simple renderer de triangles. Elle impose notamment :
+
+- ressources : buffers mappables, vues formatées, textures et vues, samplers, pools;
+- pipeline : shaders, layouts, pipelines graphiques et compute, descriptor sets;
+- exécution : queues, command lists, fences, semaphores, barrières;
+- affichage : framebuffer, swapchain, acquisition et présentation;
+- opérations : dispatch compute, draw indexed/instanced, copies, resolves, queries/timestamps;
+- ray tracing : pipeline, trace rays, structures d'accélération et shader binding table.
+
+### Décision
+
+Ne pas créer une classe GLES qui implémente ces méthodes par des fonctions vides ou des assertions. Cela ferait compiler une façade mais casserait le jeu dès que RT64 utiliserait une fonctionnalité non prise en charge.
+
+Le premier backend sera un **sous-ensemble explicite GLES 3.2**, avec refus propre des capacités indisponibles. La voie initiale exclura ray tracing/AS/SBT et les opérations sans équivalent GLES. Les fonctionnalités effectivement demandées par RT64 seront recensées à partir des appels réels et validées une par une. Le compute GLES 3.1+ est disponible en principe, mais les formats image, atomics et barrières devront être validés sur le pilote Mali réel.
+
+### Découpage de réalisation obligatoire
+
+- G1.2a : construire un test C++ Plume indépendant, avec contexte EGL/GLES 3.2 Android, sans toucher au moteur.
+- G1.2b : démontrer dans ce test buffers, textures, framebuffer, shaders GLSL ES, compute, synchronisation et présentation.
+- G1.2c : coder les classes concrètes Plume GLES et les intégrer au CMake, avec tests de compilation Android.
+- G1.2d : ajouter le choix GLES dans RT64, le contexte fenêtre Android et le chemin de création device/swapchain.
+- G1.2e : construire AeroGauge complet, résoudre les incompatibilités shader et valider une scène.
+- G1.3 : produire l'APK, vérifier son contenu et le publier comme artefact CI.
+
+### Critères d'acceptation avant APK
+
+L'APK n'est pas considéré comme prêt si seule l'application de test GLES démarre. Il doit contenir AeroGauge recompilé, démarrer le jeu, afficher une scène 3D, recevoir les commandes tactiles et ne pas tenter d'utiliser le backend Vulkan sur le profil GLES. Les tests multijoueur et cheats sont des étapes ultérieures; ils ne seront pas présentés comme fonctionnels sans validation dédiée.
+
+### Blocage externe déjà identifié
+
+Le workflow Android télécharge la ROM privée via le secret GitHub Actions `DROPBOX_ACCESS_TOKEN`. Un précédent run s'est arrêté avant compilation parce que ce secret n'était pas présent. Le secret doit exister dans les paramètres Actions du dépôt; il n'est jamais nécessaire de le coller dans une conversation.
