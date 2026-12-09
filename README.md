@@ -7,7 +7,8 @@ Ce dépôt prépare une compilation Android ARM64 du projet open source [AeroGau
 - Cible actuelle : Android ARM64. La branche `mali-gles-backend` étudie une voie OpenGL ES 3.2 pour le Mali-G52; aucun backend GLES n'est encore implémenté.
 - APK prévu : debug, non signé pour publication.
 - ROM : téléchargée temporairement depuis Dropbox; jamais stockée dans ce dépôt et jamais ajoutée à l'APK.
-- Compilation : GitHub Actions, déclenchée manuellement.
+- Compilation : GitHub Actions, déclenchée manuellement. La branche de développement épingle le commit upstream `2072f94169544d02ffc2e2e1b249fbdfe302d63e` pendant le travail GLES.
+- Patches RT64/Plume locaux : `patches/rt64/series.txt`; le workflow les applique après la série de patches Android upstream, avec `git apply --check` avant chaque application.
 - Infinix Hot 60i / Mali-G52 : le probe OpenGL ES 3.2 a réussi sur le téléphone (graphics, framebuffer, compute). Cela ne valide pas encore RT64/Plume. Le backend GLES n'est pas implémenté et aucun APK du jeu compatible Mali n'est disponible. Voir `docs/MALI_GLES_HOT60I_DEVICE_RESULT.md` et `docs/GLES_BACKEND_GATE1_DESIGN.md`.
 
 ## Préparer Dropbox
