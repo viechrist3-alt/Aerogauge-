@@ -126,3 +126,12 @@ The audit was checked against the exact RT64 gitlink recorded by the upstream Ae
 - **Gate 5 — Android APK and physical Hot 60i testing:** boot, menus, full race, audio, touch, suspend/resume, save behavior and sustained frame pacing.
 
 A GLES device probe can be delivered independently, but it must never be described as an AeroGauge renderer or a playable APK. The next meaningful code milestone is Gate 0 followed by a separate Plume backend branch. Keep Vulkan intact as a reference until the GLES path passes RT64 workload tests.
+
+
+## Gate 0 implementation status (2026-12-09)
+
+A standalone Java/GLSurfaceView probe now exists under `gles-probe/`. It reports the actual GLES major/minor version and GPU/vendor strings, compiles and links GLSL ES 3.20 vertex/fragment shaders, and continuously draws a triangle. It is intentionally separate from AeroGauge and does not link RT64.
+
+A dedicated workflow, `.github/workflows/gles-probe.yml`, builds the probe without downloading the game ROM. The first CI attempt reached the Android SDK setup action but failed before compilation because that action invoked `sdkmanager tools`, which returned `Warning: Failed to find package 'tools'`. The workflow was changed to use the runner's preinstalled Android SDK directly and install only `platforms;android-35` and `build-tools;35.0.0`. A successful rerun and APK artifact are not yet confirmed.
+
+The probe source and workflow are committed on `mali-gles-backend`. Until the CI build succeeds and the APK is run on the physical Hot 60i, Gate 0 remains **in progress**. Even a successful probe will only validate basic GLES 3.2 driver functionality; it will not validate RT64.
