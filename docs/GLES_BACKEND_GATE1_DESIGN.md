@@ -209,3 +209,25 @@ Le premier backend ne peut pas se limiter à dessiner les triangles raster. Il d
 6. Seulement après ces gates, ajouter `GraphicsAPI::OpenGLES` et connecter la création de l'interface dans RT64.
 
 **Décision de périmètre :** la voie GLES complète est une tâche de portage de RHI, pas un simple patch de sélection d'API. Le MVP doit désactiver explicitement les fonctions RT non supportées, mais conserver tout le chemin compute classique utilisé par RT64.
+
+
+## Audit source RT64 — détails G1.1 vérifiés
+
+Inspection directe du sous-module RT64 à la révision `f0728a2520d5aa735886240de3fee75cc805f6d6` :
+
+- `src/common/rt64_user_configuration.h` définit `GraphicsAPI` avec D3D12, Vulkan, Metal et Automatic. La sérialisation JSON de cette énumération est déclarée dans le même fichier.
+- `src/common/rt64_user_configuration.cpp` définit `isGraphicsAPISupported` et `resolveGraphicsAPI`. Sur Android/Linux, Automatic résout actuellement vers Vulkan.
+- `src/hle/rt64_application.cpp` déclare les fonctions de création D3D12, Metal et Vulkan, puis fait un `switch` sur `chosenGraphicsAPI`. Une nouvelle valeur GLES doit avoir une vraie fonction de création; sinon l'édition ne doit pas être considérée comme intégrée.
+- Le chemin de création d'interface est distinct de la création du device : `renderInterface->createDevice()`. Les deux doivent réussir avant que RT64 continue.
+- `src/hle/rt64_application_window.cpp` contient encore un `static_assert(false && "Android unimplemented")` pour la création autonome de fenêtre Android. Le port fournit donc une fenêtre externe via `core.window`; la voie GLES devra créer/attacher le contexte SDL/EGL de manière cohérente avec cette fenêtre, et non supposer que le chemin autonome fonctionne.
+- La fenêtre SDL n'ajoute actuellement `SDL_WINDOW_VULKAN` que lorsque `RT64_SDL_WINDOW_VULKAN` est défini. Une voie OpenGL devra demander `SDL_WINDOW_OPENGL` et créer le contexte sur le thread correct. Le simple retrait du flag Vulkan ne crée pas le contexte.
+
+### Ordre de réalisation corrigé
+
+1. Ajouter le choix GLES dans l'énumération et le JSON uniquement avec un chemin de création concret disponible; garder Automatic → Vulkan tant que GLES n'est pas validé.
+2. Ajouter le symbole de création GLES et l'implémentation du contexte EGL/SDL; en cas d'échec, retourner une erreur explicite, sans fallback implicite.
+3. Ajouter le mapping du choix dans le port AeroGauge et l'interface utilisateur/configuration.
+4. Faire compiler RT64 + Plume avec GLES activé, puis vérifier que Vulkan reste compilable dans sa configuration existante.
+5. Seulement après, commencer les tests RHI et shaders.
+
+**Barrière de qualité :** aucune modification de l'énumération seule ne sera présentée comme un backend. Aucun APK ne doit être étiqueté GLES tant qu'une scène AeroGauge n'est pas réellement rendue par cette voie.
