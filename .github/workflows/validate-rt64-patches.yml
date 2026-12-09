@@ -1,0 +1,47 @@
+name: Validate RT64 integration patches
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mali-gles-backend]
+    paths:
+      - 'patches/rt64/**'
+      - '.github/workflows/validate-rt64-patches.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-rt64-patches:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout pinned RT64
+        uses: actions/checkout@v4
+        with:
+          repository: rt64/rt64
+          ref: f0728a2520d5aa735886240de3fee75cc805f6d6
+          path: rt64
+
+      - name: Checkout AeroGauge integration patches
+        uses: actions/checkout@v4
+        with:
+          ref: mali-gles-backend
+          path: config
+
+      - name: Validate and apply ordered patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          series="config/patches/rt64/series.txt"
+          test -s "$series"
+          while IFS= read -r patch_name; do
+            patch_name="${patch_name%%#*}"
+            patch_name="$(echo "$patch_name" | xargs)"
+            [ -z "$patch_name" ] && continue
+            patch_file="$GITHUB_WORKSPACE/config/patches/rt64/$patch_name"
+            test -s "$patch_file"
+            git -C rt64 apply --check "$patch_file"
+            git -C rt64 apply "$patch_file"
+            echo "PASS: $patch_name"
+          done < "$series"
